@@ -1,0 +1,298 @@
+---
+title: "Second Paper"
+author: "Ben Mathews"
+date: "2025-04-23"
+output:
+  pdf_document: default
+  html_document: default
+---
+Thesis:
+For years now people have stated that the MLB is rigged, quoting that no pay gap means lower income groups are at an extreme disadvantage. In my opinion, despite there being a history of the Yankees having 20+ World Series wins and the Dodgers in close second, other teams still have a fighting chance. By demonstrating the box plots of OBP (On Base Percentage), SLG(Slugging percentage), and ERA (Earned Runs Allowed), I will create
+
+The Statistic I have created is an AMR or Average Marginal Runs, the goal of an AMR is to see how many points your team will be over or under compared to its expected average ERA, SLG and OBP. This makes the AMR a form of power ranking, unlike traditional Power rankings AMR is not affected by a the amount of wins. This works positively in giving teams credit for well played losses, as a loss where the pitcher had a good ERA and players were on base still demonstrates a good team. On the other hand it can create period of inflation where one team scores above a skewed amount of runs higher, where as that would only count as a win in other power models. Nevertheless, I will show throughout the article that the averages of these three statistics are relatively in line and are on point to determine an AMR.
+
+What is Baseball:
+The Goal of Baseball is to get more runs than the opposing team within the regular 9 innings or overtime. There are 9 positions on the field excluding the batter: catcher, pitcher, first base, second base, shortstop, third base, right field, center field, and left field. The game normally consists of 9 innings with two parts of each inning the first and second part referring to the top and bottom respectively. At the beginning of the game at the top of the first inning you begin at the top of the line up, this is a list of players ranked in batter order. Which is the order in which you hit the ball pitched by the pitcher, usually resulting in a strikeout, walk, and hit/run. To get a walk the pitcher must throw you 4 balls outside the strike zone without you swinging or you have to be hit by the ball. To get a hit you must hit the ball within the bounds of the field without getting out. To get a run you have to make it around all 3 basses and back to home. The 4 bases are laid out in a diamond format, in order they are first, second, third and 4th base being the start of the diamond, home plate. For the top or bottom of an inning to end you have to get 3 outs by a strikeout, tag, catch, or force out. A strikeout being 3 pitches thrown within the strike zone of a player and the other three are catching a ball in the air, tagging the base with the ball before the runner arrives, or tagging the runner. Once both halves of the innings end you move onto the next inning until you get to the allotted 9 innings and only go into over time if both teams have the same amount of runs. 
+
+DATA/Statistical Meaning:
+  
+For OBP, SLG, and ERA I had to take the data from, BaseballReference.com, an online provider of Baseball statistics. The data separated out into 40 seperate data frames, and using ChatGPT I combined all the data frames together and got the bottom resulting data frames. These display Batting and Pitching Statistics for each league for the respective years they were gathered from (2015-2024). 
+```{r}
+#A
+Baseball_Data_NL <- read.csv("NL.csv")
+Baseball_Data_AL <- read.csv("AL.csv")
+#B
+Merged_Baseball <-  merge(Baseball_Data_AL, Baseball_Data_NL, by = "Team", all = TRUE)
+Convert <- function(df){
+  for (i in 1:10) {
+    names(df)[names(df) == sprintf('SLG_20%s.x', i + 14)] <- sprintf('SLG20%s', i + 14)
+    names(df)[names(df) == sprintf('OBP_20%s.x', i + 14)] <- sprintf('OBP20%s', i + 14)
+    names(df)[names(df) == sprintf('ERA..20%s.', i + 14)] <- sprintf('ERA20%s', i + 14)
+    names(df)[names(df) == sprintf('SLG_20%s.y', i + 14)] <- sprintf('NSLG20%s', i + 14)
+    names(df)[names(df) == sprintf('OBP_20%s.y', i + 14)] <- sprintf('NOBP20%s', i + 14)
+    names(df)[names(df) == sprintf('ERA_20%s', i + 14)] <- sprintf('NERA20%s', i + 14)
+  }
+  return(df)
+}
+result_df <- Convert(Merged_Baseball)
+#C
+library(dplyr)
+clean_df <- result_df %>%
+  select(Team, contains("NSLG2"), contains("NOBP2"), contains("NERA2"),contains("SLG2"), contains("OBP2"), contains("ERA2"), ) 
+clean_df[is.na(clean_df)] <- 0
+#D
+for (year in 15:24) {
+  clean_df[[paste0("ERA_20", year)]] <- clean_df[[paste0("NERA20", year)]] + clean_df[[paste0("ERA20", year)]]
+  clean_df[[paste0("OBP_20", year)]] <- clean_df[[paste0("NOBP20", year)]] + clean_df[[paste0("OBP20", year)]]
+  clean_df[[paste0("SLG_20", year)]] <- clean_df[[paste0("NSLG20", year)]] + clean_df[[paste0("SLG20", year)]]
+}
+Full_clean <- function(df){
+  New_df <- data.frame(Team = df$Team)
+  for (year in 15:24){
+    New_df[[paste0("ERA_20",year)]] <- df[[paste0("ERA_20", year)]] 
+    New_df[[paste0("OBP_20",year)]] <- df[[paste0("OBP_20", year)]] 
+    New_df[[paste0("SLG_20",year)]] <- df[[paste0("SLG_20", year)]] 
+  }
+  return(New_df)
+}
+BSB_2015_20242 <- Full_clean(clean_df)
+#E
+remove_rows <- function(df, rows_to_remove) {
+  df[-rows_to_remove, ]
+}
+BSB_2015_2024 <- remove_rows(BSB_2015_20242, c(1,9,16,17,15,10))
+BSB_2015_2024
+```
+Code and Cleaning:
+
+  In order to create the WP using the 4 other statistics it was necessary to have accessible and readable data. My code was split into part A-D, labeled #A,#B,#C,#D, and #E. 
+  
+#A: The first two lines were simply reading the downloaded csv files I had got from BaseballReference.com that were then complied into one large Data frame by chatgpt.
+
+#B: My next step was combining the data into one large data frame, with 1000+ rows I quickly began to figure out which ones I needed. Then iterating through the data I renamed the columns uniquely so I could begin to clean. 
+
+#C: The first cleaning process was selecting only the columns that matched uniquely with the new ones I had made. Then I filled in all missing na values with zero so the columns were full.
+
+#D: Final cleaning process and step was to create new columns that combined the pitching and batting data for both leagues. Then after creating the full columns I developed a function to compile all the data into a new refined data frame. 
+
+#E: Due to certain rows having discontinuity and not being appropriate in the data, they were emitted in the corresponding boxes above. By discontinuity, the data had NA values meaning the rows would have created skewed results. A skewed result happens because when we calculate our final statistic and do not emit rows containing NA values or totals we dramatically offset our results. For example if you, had 5 values in a row and they normally averaged a 5 and then added a 6th NA value the average would be (5+5+5+5+5+0)/6 = 25/6 = 4.167. If you Replaced that zero with a league total like 12 the average would be (5+5+5+5+5+12)/6= 37/6 = 6.167. While skew is an important indicator of data to emit,validity of that data helps determine its usage, meaing that all the data is filled in and relates to the statistic. 
+```{r}
+#A
+total_ERA <- c()
+teams <- c()
+for (year in 15:24) {
+  total_ERA <- append(total_ERA, BSB_2015_2024[[paste0("ERA_20", year)]])
+  teams <- append(teams, rownames(BSB_2015_2024))  # team names repeat for each year
+}
+total_dfE <- data.frame(
+  Team = teams,
+  ERA = total_ERA
+)
+#B
+Max_listE <- setNames(
+  lapply(names(total_dfE), function(col) max(total_dfE[[col]], na.rm = TRUE)),
+  names(total_dfE)
+)
+#c
+Min_listE <- setNames(
+  lapply(names(total_dfE), function(col) min(total_dfE[[col]], na.rm = TRUE)),
+  names(total_dfE)
+)
+#D
+Means_listE <- setNames(
+  lapply(names(total_dfE), function(col) mean(total_dfE[[col]], na.rm = TRUE)),
+  names(total_dfE)
+)
+Means_listE$ERA
+Max_listE
+Min_listE
+```
+ERA: Is the calculation of total runs allowed by pitcher per game divided by the total number of games. An example of ERA or Earned Runs Allowed, if you pitched 100 games, allowing 5 runs for 20 games, 2 runs for 40 games and 3 runs for 40 games, your ERA would be (5x20 + 2x40 +3x40)/100 = (100+80+120)/100 => 300/100 = 3.0 ERA.
+    (#runs allowed over all games played)/(#of games played)
+    
+ERA Data frame and values:
+  
+#A: In order to make the data for AMR usable we need to first analyze the bar graphs by making an ERA data frame.
+
+#B: Gives the Maximum ERA value for the past 10 years on all teams, to help test the AMR later.
+      
+#C: Gives the Minimum ERA value for the past 10 years on all teams, to help test the AMR later.
+      
+#D: Gives the Average ERA value for all teams over the past 10 years, creates the mean line for visual understanding. 
+```{r}
+total_dfE$ERA <- gsub("%", "", total_dfE$ERA)
+total_dfE$ERA <- as.numeric(total_dfE$ERA)
+boxplot(ERA ~Team, data = total_dfE, 
+        main = "ERA Comparison by Team", 
+        las = 2,        # makes x labels vertical
+        cex.axis = 0.7, # shrink x-axis text size if too many teams
+        col = "lightblue")
+abline(h=Means_listE$ERA, col = 'red')
+```
+ERA Graph: In the above graph you will see a variety of box plots each corresponding to a number, that number relates to a specific team. The team and number relationship is shown in the cleaned data set from the first chunk of code. In the above box plot, one noticeable factor is that 5 box plots are not in range of the mean line. Considering we are looking at a total of 28 teams, 5 of them being out of range is less than 18%. While this number is larger mode of error for statistics we will be looking at 2 more statistics to help lower variety of AMR. This also means that a little more than 82% of ranges over all ERA averages for each team during the past ten years have overlap. 
+```{r}
+#A
+total_OBP <- c()
+teams <- c()
+for (year in 15:24) {
+  total_OBP <- append(total_OBP, BSB_2015_2024[[paste0("OBP_20", year)]])
+  teams <- append(teams, rownames(BSB_2015_2024))  # team names repeat for each year
+}
+total_dfO <- data.frame(
+  Team = teams,
+  OBP = total_OBP
+)
+#B
+Max_listO <- setNames(
+  lapply(names(total_dfO), function(col) max(total_dfO[[col]], na.rm = TRUE)),
+  names(total_dfO)
+)
+#C
+Min_listO <- setNames(
+  lapply(names(total_dfO), function(col) min(total_dfO[[col]], na.rm = TRUE)),
+  names(total_dfO)
+)
+#D
+Means_listO <- setNames(
+  lapply(names(total_dfO), function(col) mean(total_dfO[[col]], na.rm = TRUE)),
+  names(total_dfO)
+)
+Means_listO$OBP
+Max_listO
+Min_listO
+```
+ OBP:
+    Is the calculation of how many hits a runner made on Base divided by the total number of at Bats. An example of OBP or On Base Percentage, if you were at bat 100 times and hit 35 of those pitches, getting you on base, your OBP would be 35/100 = 0.350 OBP. 
+    (total number of times you hit on base)/(total number of at bats)
+    
+  OBP Data frame and values:
+
+#A:In order to make the data for AMR usable we need to first analyze the bar graphs by making an OBP data frame.
+
+#B: Gives the Maximum OBP value for the past 10 years on all teams, to help test the AMR later.
+
+#C: Gives the Minimum OBP value for the past 10 years on all teams, to help test the AMR later.
+
+#D: Gives the Average OBP value for all teams over the past 10 years, creates the mean line for visual understanding.
+```{r}
+total_dfO$OBP <- gsub("%", "", total_dfO$OBP)
+total_dfO$OBP <- as.numeric(total_dfO$OBP)
+boxplot(OBP ~Team, data = total_dfO, 
+        main = "OBP Comparison by Team", 
+        las = 2,        # makes x labels vertical
+        cex.axis = 0.7, # shrink x-axis text size if too many teams
+        col = "lightblue")
+abline(h=Means_listO$OBP, col = "red")
+```
+OBP Graph: In the above graph you will see a variety of box plots each corresponding to a number, that number relates to a specific team. The team and number relationship is shown in the cleaned Data set from the first chunk of code. In the above box plot, one noticeable factor is that 3 box plots are not in range of the mean line. Considering we are looking at a total of 28 teams, 3 of them being out of range is less than 11%. This also means that a little more than 89% of ranges over all OBP averages for each team during the past ten years have overlap. 
+
+```{r}
+total_SLG <- c()
+teams <- c()
+for (year in 15:24) {
+  total_SLG <- append(total_SLG, BSB_2015_2024[[paste0("SLG_20", year)]])
+  teams <- append(teams, rownames(BSB_2015_2024))  # team names repeat for each year
+}
+total_dfS <- data.frame(
+  Team = teams,
+  SLG = total_SLG
+)
+Max_listS <- setNames(
+  lapply(names(total_dfS), function(col) max(total_dfS[[col]], na.rm = TRUE)),
+  names(total_dfS)
+)
+Min_listS <- setNames(
+  lapply(names(total_dfS), function(col) min(total_dfS[[col]], na.rm = TRUE)),
+  names(total_dfS)
+)
+#D
+Means_listS <- setNames(
+  lapply(names(total_dfS), function(col) mean(total_dfS[[col]], na.rm = TRUE)),
+  names(total_dfS)
+)
+Means_listS$SLG
+Max_listS
+Min_listS
+```
+SLG: Is the Calculation of the amount of bases earned from each hit divided by the total number of at Bats. An examples of SLG or Slugging Percentage, if you were at bat 100 times, hitting 10 first base hits, 5 second base hits, 4 third base hits and 2 home runs, your SLG would be (10x(1)+5x(2)+4x(3)+2x(4))/(100) => (10+10+12+8)/100 = 0.500 SLG.
+    (#of First Base hits x 1 + #of Second Base hits x 2 + #of Third Base hits x 3 + #of Home runs x 4)/(total number of at bats)
+
+SLG Data frame and values:
+    
+#A: In order to make the data for AMR usable we need to first analyze the bar graphs by making an SLG data frame.
+
+#B: Gives the Maximum SLG value for the past 10 years on all teams, to help test the AMR later.
+
+#C: Gives the Minimum SLG value for the past 10 years on all teams, to help test the AMR later.
+
+#D: Gives the Average SLG value for all teams over the past 10 years, creates the mean line for visual understanding.
+```{r}
+total_dfS$SLG <- gsub("%", "", total_dfS$SLG)
+total_dfS$SLG <- as.numeric(total_dfS$SLG)
+boxplot(SLG ~Team, data = total_dfS, 
+        main = "SLG Comparison by Team", 
+        las = 2,        # makes x labels vertical
+        cex.axis = 0.7, # shrink x-axis text size if too many teams
+        col = "lightblue")
+abline(h=Means_listS,col='red')
+```
+OBP Graph: In the above graph you will see a variety of box plots each corresponding to a number, that number relates to a specific team. The team and number relationship is shown in the cleaned Data set from the first chunk of code. In the above box plot, one noticeable factor is that 3 box plots are not in range of the mean line. Considering we are looking at a total of 28 teams, 1 of them being out of range is less than less than 4%. This also means that a little more than 96% of ranges over all SLG averages for each team during the past ten years have overlap. 
+    
+AMR: The first thing when developing a statistic is validity, to ensure this I am going to compare and contrast various ideas and values from professional opinions. On the following site, "http://powerrankingsguru.com/mlb/team-power-rankings.php" by power ranking guru, power in baseball is defined as a combination of winning percentages. Even more so for the power ranking guru website, they stated that they pull from 3 other generalized sources, providing data for power ranking based in winning percentages. As stated in my thesis winning percentages are not something I agree with, nevertheless its important to make sure that my claim are supported. Such that on "https://masseyratings.com/mlb/mlb/ratings", they created power/rating rankings using a general offense and defense statistic. While my stat does not give a whole number like 1,2,3... it does give an average of marginal runs expected. The expected part of it simply means that the statistic itself is a prediction. Although, when you think about SLG you are really counting the expected slugging percentage, as you would expect to get half a base for every runner if your team average SLG was a 0.5. Beyond that, saying how a team with all stacked players is gonna automatically make the AMR go up, is true, yet it also has some resilience.
+
+  The resilience of AMR is that even if 5 players are amazing and 4 are awful, AMR would predict that team being just as good as another team of all above average players. Despite all of that, ERA, SLG and OBP are general considered by many articles, friends and family as some of the best predictors to the quality of a given player. On "https://honestbaseball.com/on-base-percentage-obp/", a trusted professional baseball page, they explain OBP as closely related to success. They explain how an OBP increases base runners which ultimately leads to production and success. Furthermore, many articles have various opinions on SLG some saying its weighted too much and others believing in its reliability. Such that I asked people I knew about their opinion on SLG and if it should be included. The consensus of friends and professors along with outside articles drew me to using it. That is because SLG with OBP demonstrates how often that team gets on base and then how many bases they get from that. Creating the combination of those as a helpful Predictor. While I do recognize their is an OPS statistic this adds the two values together. OPS or on-base plus slugging does not allow you to see the distribution of both statistics, i.e. OBP and SLG. Meaning, a mean line may not accurately predict how each one individually effects a team. Nevertheless, I did add both statistics as part of the AMR to accurately represents a batters hitting power on average based on the team.
+
+One improvement that could have been made to this data set would have to take individual player data rather than overall team data. This would have given different min's and max's for each variable. This would Allow you to create a specific AMR for each team against another team, giving you a power ranking based on how many teams you are expected to beat. The AMR could also have weighted its statistic using other defensive and opposing matrices and/or adding three more variables into the AMR function. Those three variables would represents the opposing teams actual ERA, SLG and OBP, allowing for a true comparison of expected runs. 
+```{r}
+#A 
+AMR <- function(ERA, SLGJ, OBPJ){
+  j <- (4.23)-ERA
+  amr <- (j + 9 *((SLGJ-0.413)+(OBPJ-0.319)))
+  return(amr)
+}
+#B
+test <- function(n=100000){
+  Min_SLG <- 0.34
+  Min_ERA <- 2.8
+  Min_OBP <- 0.278
+  Max_SLG <- 0.501
+  Max_ERA <- 5.84
+  Max_OBP <- 0.352
+  Random_SLG <- runif(n, Min_SLG, Max_SLG)
+  Random_ERA <- runif(n,Min_ERA, Max_ERA)
+  Random_OBP <- runif(n,Min_OBP, Max_OBP)
+  simulated_AMR <- AMR(Random_ERA,Random_SLG,Random_OBP)
+  return(simulated_AMR)
+}
+#C
+Values <- test()
+average_AMR <- mean(Values)
+average_AMR
+Variance <- var(Values)
+Variance
+Values <- test()
+hist(Values, 
+     breaks = 50,       # more breaks = smoother shape
+     main = "Histogram of Simulated AMR Values",
+     xlab = "AMR",
+     ylab = "Frequency",
+     col = "lightblue",
+     border = "black")
+lines(density(Values), 
+      col = "red", 
+      lwd = 2)
+#D
+expected <- 0
+t.test(Values, mu = expected )
+```
+AMR Calculation:
+
+#A: To calculate the AMR I first started off with the theory that you score minus the average will be how I weigh how good you're team is in comparison to your opponent. Starting with your ERA minus the expected ERA from the Data we will get the + or - on how many runs we are expected to gain or loose a game. For example if our ERA is a 3.23 and they have a 4.23 we are expected to have +1 runs, as we predict they will allow us to get 4.23 runs while they are predicted to only get 3.23 runs. This same logic was applied to SLG and OBP to show that if our batting was significantly worse we would get points deducted, due to the average prediction being higher than our teams actual. My next step was dding the OBP and SLG to account for what would be the Previously Mentioned OBPS and multiply that value by 9. The 9 represents every batting player on the team, accounting for the teams expected runs when batting. Such that you add your weighed ERA and Batting stance to get the final Expected run count. 
+  
+#B: The next step was to test how off my statistic was by creating a sampling model of my test being used. The Model simply samples random ERA's, OBP's and SLG's from a range of their respective minimum and maximum values. Their individual minimum and maximum values we derived earlier, ranging from all the previously collected data. 
+  
+#C: After collecting finishing the sampling model and running the test, I took an average of 100,000 tests. which gave a result of about -0.051, which is 0.05 off from my expected mean of 0. This meant I needed to check the distribution of the data to first see if it was normally distributed, which would allow me to make a test. By observation of the graph you can see a clear bell curve that proves the data is normally distributed. Nevertheless, you can also tell the bell curve is shifted to the left off of zero, meaning our next step is to test if our AMR value is significant. 
+
+#D: The final step of my project was to run the t-test, this compared my expected mean to the actual mean I got. If my p value was close enough to zero and passed a 95 percent confidence interval, my AMR stat would be significant. Such that after testing the statistic I got a near zero p value of 2.2E-16 which has the following form of 0.00000000000000022. Thus making my statistic pass a t-test of 99.99%, meaningthe AMR statistic will accurately predict on average how many points you will be over or under based on your teams OBP, ERA, and SLG. 
+
+In conclusion, my data and statistics accurately show and depict that if your team can manage an average ERA, OBP, and SLG you can at least tie most games. While that may no sound like a lot it does prove, that baseball is about how can break the tie and overcome the runs needed. This supports the idea that while their are certain teams who dominate multiple categories like the dodgers, as a team you still can have a fihgting chance, and you are able to evalute what spots you need to work on based on using an AMR. 
